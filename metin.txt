@@ -1,0 +1,810 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>Adi sevgi kazanır — Tek Kişilik</title>
+<style>
+  :root{
+    --bg1:#1a0710;
+    --panel: rgba(255,255,255,0.03);
+    --pink:#ff6fa3;
+    --red:#ff3b5c;
+    --muted:#ffdfe7;
+    --accent:#ff9fbd;
+    --card: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    --font: "Helvetica Neue", Arial, "Segoe UI", Roboto, sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:linear-gradient(180deg,#2b0710,#12040a);font-family:var(--font);color:var(--muted);-webkit-font-smoothing:antialiased}
+  .app{
+    max-width:420px;
+    margin:0 auto;
+    padding:12px;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+  }
+  .card{
+    background:var(--card);
+    border-radius:12px;
+    padding:10px;
+    box-shadow: 0 8px 28px rgba(0,0,0,0.6);
+    border:1px solid rgba(255,255,255,0.03);
+  }
+  header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  h1{margin:0;font-size:18px;color:var(--muted)}
+  .small{font-size:12px;color:#ffdbe5}
+  #canvasWrap{position:relative;border-radius:10px;overflow:hidden}
+  canvas{width:100%;height:auto;display:block;background:linear-gradient(180deg,#2b0710,#1a0610);image-rendering:pixelated}
+  .hud{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+  .playerPanel{display:flex;gap:8px;align-items:center}
+  .avatar{width:44px;height:44px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:800}
+  .avatar.m{background:#a35f2f;color:#fff} /* Doğukuş */
+  .avatar.f{background:#222;color:#fff} /* Aleyna */
+  .stats{display:flex;gap:6px;align-items:center}
+  .tag{background:rgba(255,255,255,0.02);padding:6px 8px;border-radius:8px;font-size:13px}
+  .controls{display:flex;justify-content:center;margin-top:10px}
+  .dpad{width:220px;height:220px;border-radius:12px;background:rgba(255,255,255,0.02);display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:6px;padding:8px}
+  .dbtn{background:transparent;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:22px;color:var(--muted);user-select:none}
+  .dbtn.active{background:rgba(255,255,255,0.04);color:var(--pink)}
+  .bottomRow{display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:8px}
+  .btn{padding:8px 12px;border-radius:8px;border:0;background:var(--pink);color:#3b0610;font-weight:800}
+  .btn.small{background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--muted)}
+  .info{font-size:13px;color:var(--muted)}
+  .centerOverlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+  .titleCard{background:rgba(0,0,0,0.45);padding:18px;border-radius:12px;text-align:center;color:#fff;pointer-events:auto;backdrop-filter: blur(6px)}
+  .titleCard h2{margin:0;font-size:26px;color:var(--pink)}
+  .titleCard p{margin:8px 0 0 0;font-size:15px;color:#ffdbe5}
+  .powers{display:flex;gap:6px;flex-wrap:wrap}
+  .power{background:rgba(255,255,255,0.02);padding:6px 8px;border-radius:8px;font-size:13px;display:flex;gap:6px;align-items:center}
+  footer{font-size:12px;color:var(--muted);text-align:center;margin-top:8px}
+  @media (max-width:420px){
+    .dpad{width:180px;height:180px}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="card">
+    <header>
+      <div>
+        <h1>Adi sevgi kazanır</h1>
+        <div class="small">3 set • Hedef: Kalp</div>
+      </div>
+      <div style="text-align:right">
+        <div style="font-weight:800">Doğukuş (Sen)</div>
+        <div class="small">Kahverengi saç • Gözlüklü</div>
+      </div>
+    </header>
+  </div>
+
+  <div id="canvasWrap" class="card" style="padding:8px;">
+    <canvas id="game" width="360" height="640" aria-label="Adi sevgi kazanır oyunu"></canvas>
+
+    <!-- title overlay -->
+    <div class="centerOverlay" id="overlay" style="display:none;z-index:30;pointer-events:auto">
+      <div class="titleCard" id="titleCard">
+        <h2>Adi sevgi kazanır</h2>
+        <p id="subtitle">Aleyna Doğukan'ı çok seviyor 💖</p>
+        <p id="countdown" style="margin-top:10px;font-size:14px;color:#ffdfe7"></p>
+        <div style="margin-top:10px"><button id="okBtn" class="btn small">Hemen Başla</button></div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="card">
+    <div class="hud">
+      <div class="playerPanel">
+        <div class="avatar m">D</div>
+        <div>
+          <div style="font-weight:800">Doğukuş</div>
+          <div class="info">Setler: <span id="winsD">0</span> • Güçler: <span id="powersD" class="powers"></span></div>
+        </div>
+      </div>
+
+      <div class="playerPanel">
+        <div style="text-align:right">
+          <div style="font-weight:800">Aleyna</div>
+          <div class="info">Setler: <span id="winsA">0</span> • Güçler: <span id="powersA" class="powers"></span></div>
+        </div>
+        <div class="avatar f">A</div>
+      </div>
+    </div>
+
+    <div style="margin-top:8px" class="info">Set: <span id="setIdx">1</span> / 3 • Kalan süre: <span id="timer">—</span></div>
+
+    <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center">
+      <button id="pauseBtn" class="btn small">Duraklat</button>
+      <button id="restartBtn" class="btn small">Yeniden Başlat</button>
+      <button id="useBtn" class="btn small">Güç Kullan</button>
+    </div>
+  </div>
+
+  <div class="card" style="display:flex;flex-direction:column;align-items:center;gap:8px">
+    <div class="info">Kontroller: Ekrandaki tuşlar veya kaydır (swipe). Klavye: WASD / Ok.</div>
+    <div class="controls">
+      <div class="dpad" id="dpad">
+        <div></div><div class="dbtn" data-dir="up">▲</div><div></div>
+        <div class="dbtn" data-dir="left">◀</div><div></div><div class="dbtn" data-dir="right">▶</div>
+        <div></div><div class="dbtn" data-dir="down">▼</div><div></div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="small">Hazırlayan: ChatGPT — "Adi sevgi kazanır"</footer>
+</div>
+
+<script>
+/* Tek kişilik "Adi sevgi kazanır" — dikey mobil odaklı single-player oyun.
+   - Sen: Doğukuş (D), Bot: Aleyna (A)
+   - 3 set, hediyeler, güçler setler arasında korunur.
+   - Kaydetme: localStorage (isteğe bağlı).
+*/
+
+/* ========== Ayarlar ========== */
+const GRID = 21; // odd for maze carving
+const CELL = 28; // base cell size, canvas scaled to fit
+const SETS_TOTAL = 3;
+const CANVAS_W = 9 * CELL; // adapt below by resizing canvas element
+const CANVAS_H = 16 * CELL;
+
+/* ========== DOM ========== */
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+
+const overlay = document.getElementById('overlay');
+const countdown = document.getElementById('countdown');
+const okBtn = document.getElementById('okBtn');
+const setIdxEl = document.getElementById('setIdx');
+const timerEl = document.getElementById('timer');
+const winsD = document.getElementById('winsD');
+const winsA = document.getElementById('winsA');
+const powersD = document.getElementById('powersD');
+const powersA = document.getElementById('powersA');
+const pauseBtn = document.getElementById('pauseBtn');
+const restartBtn = document.getElementById('restartBtn');
+const useBtn = document.getElementById('useBtn');
+
+const dpad = document.getElementById('dpad');
+const dpadBtns = Array.from(dpad.querySelectorAll('.dbtn'));
+
+/* scale canvas to device width, keep vertical proportions */
+function fitCanvas(){
+  const maxW = Math.min(window.innerWidth - 24, 420);
+  const ratio = CANVAS_H / CANVAS_W;
+  const w = maxW;
+  const h = Math.floor(w * ratio);
+  canvas.style.width = w + 'px';
+  canvas.style.height = h + 'px';
+  // set internal resolution
+  canvas.width = Math.floor(CELL * (CANVAS_W / CELL));
+  canvas.height = Math.floor(canvas.width * ratio);
+}
+fitCanvas();
+window.addEventListener('resize', fitCanvas);
+
+/* ========== Game state ========== */
+let maze = [];
+let seed = Date.now() % 99999999;
+let rng = mulberry32(seed);
+
+let players = {
+  D: {x:1,y:1,dir:{x:0,y:0},color:'#8b4b2b',name:'Doğukuş',powers:[],speedMul:1,frozen:false,teleLeft:0},
+  A: {x:1,y:1,dir:{x:0,y:0},color:'#ff8db4',name:'Aleyna',powers:[],speedMul:1,frozen:false,teleLeft:0}
+};
+let heart = {x:0,y:0};
+let gift = {x:0,y:0,collected:false};
+let setIndex = 1;
+let setWins = {D:0, A:0};
+let running = false;
+let paused = false;
+let tickInterval = null;
+let stepMs = 140; // base tick
+let lastTick = 0;
+
+/* Preserve powers across sets in localStorage */
+const STORAGE_KEY = 'adi_sevgi_single_v1';
+function saveProgress(){
+  const data = { players: { D: players.D.powers, A: players.A.powers }, setWins, setIndex };
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }catch(e){}
+}
+function loadProgress(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw) return;
+    const d = JSON.parse(raw);
+    if(d.players){
+      players.D.powers = d.players.D || [];
+      players.A.powers = d.players.A || [];
+    }
+    if(d.setWins) setWins = d.setWins;
+    if(d.setIndex) setIndex = d.setIndex;
+  }catch(e){}
+}
+loadProgress();
+
+/* ========== RNG & Maze ========== */
+function mulberry32(a) {
+  return function() {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    var t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  }
+}
+
+function setSeed(s){
+  seed = s;
+  rng = mulberry32(seed);
+}
+
+function generateMaze(){
+  // carve a simple randomized DFS maze on GRID x GRID cells
+  maze = Array(GRID).fill(null).map(()=>Array(GRID).fill(1));
+  const stack = [];
+  const sx = 1 + Math.floor(rng()*(GRID-2)/2)*2;
+  const sy = 1 + Math.floor(rng()*(GRID-2)/2)*2;
+  maze[sy][sx] = 0;
+  stack.push([sx,sy]);
+  while(stack.length){
+    const [cx,cy] = stack[stack.length-1];
+    const dirs = [[2,0],[-2,0],[0,2],[0,-2]].sort(()=>rng()-0.5);
+    let carved=false;
+    for(const [dx,dy] of dirs){
+      const nx = cx+dx, ny = cy+dy;
+      if(nx>0 && nx<GRID-1 && ny>0 && ny<GRID-1 && maze[ny][nx]===1){
+        maze[ny][nx]=0;
+        maze[cy+dy/2][cx+dx/2]=0;
+        stack.push([nx,ny]);
+        carved=true; break;
+      }
+    }
+    if(!carved) stack.pop();
+  }
+  for(let i=0;i<GRID;i++){ maze[0][i]=1; maze[GRID-1][i]=1; maze[i][0]=1; maze[i][GRID-1]=1; }
+}
+
+/* ========== Placement ========== */
+function findFreeFarFrom(x,y,minDist=8){
+  const tries = 500;
+  for(let t=0;t<tries;t++){
+    const rx = 1 + Math.floor(rng()*(GRID-2));
+    const ry = 1 + Math.floor(rng()*(GRID-2));
+    if(maze[ry][rx]===0){
+      const d = Math.abs(rx-x)+Math.abs(ry-y);
+      if(d>=minDist) return [rx,ry];
+    }
+  }
+  for(let yy=1;yy<GRID-1;yy++) for(let xx=1;xx<GRID-1;xx++) if(maze[yy][xx]===0){
+    if(Math.abs(xx-x)+Math.abs(yy-y)>=minDist) return [xx,yy];
+  }
+  for(let yy=1;yy<GRID-1;yy++) for(let xx=1;xx<GRID-1;xx++) if(maze[yy][xx]===0) return [xx,yy];
+  return [1,1];
+}
+
+function placeEntities(){
+  // heart near center
+  heart.x = Math.floor(GRID/2) + (rng()>0.5?1:-1);
+  heart.y = Math.floor(GRID/2) + (rng()>0.5?1:-1);
+  if(maze[heart.y][heart.x]===1){
+    for(let r=1;r<GRID;r++){
+      for(let dy=-r;dy<=r;dy++) for(let dx=-r;dx<=r;dx++){
+        const nx = heart.x+dx, ny = heart.y+dy;
+        if(nx>0 && ny>0 && nx<GRID-1 && ny<GRID-1 && maze[ny][nx]===0){
+          heart.x = nx; heart.y = ny; r=GRID; break;
+        }
+      }
+    }
+  }
+  const pa = findFreeFarFrom(heart.x,heart.y,8);
+  players.D.x = pa[0]; players.D.y = pa[1];
+  const pd = findFreeFarFrom(players.D.x,players.D.y,8);
+  players.A.x = pd[0]; players.A.y = pd[1];
+  const pg = findFreeFarFrom(heart.x,heart.y,10);
+  gift.x = pg[0]; gift.y = pg[1]; gift.collected = false;
+}
+
+/* ========== Reset set ========= */
+function resetSet(seedOverride){
+  const seedNow = seedOverride || Math.floor(Math.random()*99999999);
+  setSeed(seedNow);
+  generateMaze();
+  placeEntities();
+  players.D.dir = {x:0,y:0}; players.A.dir = {x:0,y:0};
+  players.D.frozen = players.A.frozen = false;
+  players.D.speedMul = players.D.powers.includes('speed') ? 1.6 : 1;
+  players.A.speedMul = players.A.powers.includes('speed') ? 1.6 : 1;
+  players.D.teleLeft = (players.D.powers.filter(x=>x==='tele').length)*2 || players.D.teleLeft;
+  players.A.teleLeft = (players.A.powers.filter(x=>x==='tele').length)*2 || players.A.teleLeft;
+  updateUI();
+  draw();
+}
+
+/* ========== Drawing ========== */
+function draw(){
+  // scale drawing to canvas size
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0,0,w,h);
+  ctx.fillStyle = '#22040a'; ctx.fillRect(0,0,w,h);
+
+  // compute cell pixel size adapted to canvas
+  const px = Math.floor(w / GRID);
+  const py = Math.floor(h / GRID);
+  const cellPx = Math.min(px,py);
+
+  // center offset
+  const offsetX = Math.floor((w - cellPx*GRID)/2);
+  const offsetY = Math.floor((h - cellPx*GRID)/2);
+
+  // draw maze
+  for(let y=0;y<GRID;y++){
+    for(let x=0;x<GRID;x++){
+      const cx = offsetX + x*cellPx, cy = offsetY + y*cellPx;
+      if(maze[y][x]===1){
+        ctx.fillStyle = '#3b0a12';
+        ctx.fillRect(cx,cy,cellPx,cellPx);
+        ctx.fillStyle = 'rgba(255,255,255,0.02)';
+        ctx.fillRect(cx,cy,cellPx, Math.max(2,Math.floor(cellPx*0.08)));
+      } else {
+        ctx.fillStyle = '#2c0b14';
+        ctx.fillRect(cx,cy,cellPx,cellPx);
+      }
+    }
+  }
+
+  // draw gift if exists
+  if(!gift.collected){
+    const gx = offsetX + gift.x*cellPx, gy = offsetY + gift.y*cellPx;
+    const pad = Math.max(3, Math.floor(cellPx*0.12));
+    ctx.fillStyle = '#ffdede';
+    ctx.fillRect(gx+pad, gy+pad, cellPx-2*pad, cellPx-2*pad);
+    ctx.fillStyle = '#ff6fa3';
+    ctx.fillRect(gx+pad+Math.floor(cellPx*0.12), gy+pad+Math.floor(cellPx*0.12), Math.max(4,Math.floor(cellPx*0.4)), Math.max(4,Math.floor(cellPx*0.4)));
+    // ribbon
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(gx + Math.floor(cellPx/2)-Math.max(2,Math.floor(cellPx*0.03)), gy+pad, Math.max(4,Math.floor(cellPx*0.06)), cellPx-2*pad);
+  }
+
+  // draw heart
+  const hx = offsetX + heart.x*cellPx, hy = offsetY + heart.y*cellPx;
+  ctx.save(); ctx.translate(hx + cellPx/2, hy + cellPx/2);
+  ctx.fillStyle = '#ff3b5c';
+  ctx.beginPath();
+  const s = cellPx/2.6;
+  ctx.moveTo(0,-s/4);
+  ctx.bezierCurveTo(s/2,-s-2, s+s/2, -s/2, 0, s);
+  ctx.bezierCurveTo(-s-s/2, -s/2, -s/2, -s-2, 0, -s/4);
+  ctx.fill();
+  ctx.restore();
+
+  // draw players
+  drawPlayer(players.D, offsetX, offsetY, cellPx);
+  drawPlayer(players.A, offsetX, offsetY, cellPx);
+}
+
+function drawPlayer(p, ox, oy, cp){
+  const x = ox + p.x*cp, y = oy + p.y*cp;
+  // body
+  ctx.fillStyle = p.color;
+  ctx.fillRect(x + Math.floor(cp*0.18), y + Math.floor(cp*0.22), Math.floor(cp*0.64), Math.floor(cp*0.46));
+  ctx.fillStyle = 'rgba(255,255,255,0.06)';
+  ctx.fillRect(x + Math.floor(cp*0.18), y + Math.floor(cp*0.22), Math.floor(cp*0.64), Math.max(2,Math.floor(cp*0.08)));
+  // head
+  ctx.fillStyle = '#fce7d6';
+  ctx.beginPath();
+  ctx.arc(x + cp/2, y + Math.floor(cp*0.12), Math.max(4,Math.floor(cp*0.14)), 0, Math.PI*2);
+  ctx.fill();
+  // hair/glasses
+  if(p.name === 'Doğukuş'){
+    ctx.fillStyle = '#7a4f2e';
+    ctx.fillRect(x + Math.floor(cp*0.24), y + Math.floor(cp*0.05), Math.floor(cp*0.52), Math.max(3,Math.floor(cp*0.08)));
+    ctx.fillStyle = '#000';
+    ctx.fillRect(x + Math.floor(cp*0.30), y + Math.floor(cp*0.08), Math.max(3,Math.floor(cp*0.12)), Math.max(2,Math.floor(cp*0.05)));
+    ctx.fillRect(x + Math.floor(cp*0.58), y + Math.floor(cp*0.08), Math.max(3,Math.floor(cp*0.12)), Math.max(2,Math.floor(cp*0.05)));
+  } else {
+    ctx.fillStyle = '#000';
+    ctx.fillRect(x + Math.floor(cp*0.20), y + Math.floor(cp*0.02), Math.floor(cp*0.60), Math.max(3,Math.floor(cp*0.10)));
+    ctx.fillStyle = '#ff6fa3';
+    ctx.fillRect(x + Math.floor(cp*0.18), y + Math.floor(cp*0.34), Math.floor(cp*0.64), Math.max(3,Math.floor(cp*0.12)));
+  }
+  // eyes
+  ctx.fillStyle = '#111';
+  ctx.fillRect(x + cp/2 - Math.floor(cp*0.16), y + Math.floor(cp*0.14), Math.max(2,Math.floor(cp*0.06)), Math.max(2,Math.floor(cp*0.06)));
+  ctx.fillRect(x + cp/2 + Math.floor(cp*0.06), y + Math.floor(cp*0.14), Math.max(2,Math.floor(cp*0.06)), Math.max(2,Math.floor(cp*0.06)));
+}
+
+/* ========== Movement & Simulation ========== */
+function attemptMove(p, dx, dy){
+  const nx = p.x + dx, ny = p.y + dy;
+  if(nx<0||ny<0||nx>=GRID||ny>=GRID) return;
+  if(maze[ny][nx]===0){
+    p.x = nx; p.y = ny;
+  } else {
+    // teleporter ability
+    if(p.powers.includes('tele') && p.teleLeft>0){
+      const tx = p.x + dx*2, ty = p.y + dy*2;
+      if(tx>0 && ty>0 && tx<GRID-1 && ty<GRID-1 && maze[ty][tx]===0){
+        p.x = tx; p.y = ty; p.teleLeft--;
+        beep(880,0.08,0.06);
+      }
+    }
+  }
+}
+
+/* step loop */
+function step(){
+  // apply movement for player D from dir
+  if(!paused){
+    if(!players.D.frozen){
+      const sp = players.D.speedMul;
+      const times = Math.floor(sp);
+      for(let i=0;i<times;i++) attemptMove(players.D, players.D.dir.x, players.D.dir.y);
+      if(Math.random() < (players.D.speedMul - Math.floor(players.D.speedMul))) attemptMove(players.D, players.D.dir.x, players.D.dir.y);
+    }
+
+    // Bot logic: Aleyna moves toward heart using BFS path (once per tick) unless frozen
+    if(!players.A.frozen){
+      botAct();
+      const spA = players.A.speedMul;
+      const timesA = Math.floor(spA);
+      for(let t=0;t<timesA;t++){
+        if(players.A.nextDir) attemptMove(players.A, players.A.nextDir.x, players.A.nextDir.y);
+      }
+      if(Math.random() < (players.A.speedMul - Math.floor(players.A.speedMul))){
+        if(players.A.nextDir) attemptMove(players.A, players.A.nextDir.x, players.A.nextDir.y);
+      }
+    }
+
+    // check gift collection
+    if(!gift.collected){
+      if(players.D.x === gift.x && players.D.y === gift.y){
+        collectGift('D');
+      } else if(players.A.x === gift.x && players.A.y === gift.y){
+        collectGift('A');
+      }
+    }
+
+    // check heart
+    if(players.D.x === heart.x && players.D.y === heart.y){
+      // D wins set
+      setWins.D++;
+      showSetResult('D');
+      return;
+    }
+    if(players.A.x === heart.x && players.A.y === heart.y){
+      setWins.A++;
+      showSetResult('A');
+      return;
+    }
+
+    draw();
+  }
+}
+
+/* ========== Bot (Aleyna) behavior ========== */
+let botTickCounter = 0;
+function botAct(){
+  // simple BFS path to heart, choose next step; occasionally use power if available
+  botTickCounter++;
+  // 1) if has freeze and random, use it to freeze player
+  if(players.A.powers.includes('freeze') && Math.random() < 0.03){
+    // use freeze active
+    players.D.frozen = true;
+    setTimeout(()=> players.D.frozen = false, 5000);
+    // remove one freeze
+    const idx = players.A.powers.indexOf('freeze'); if(idx>=0) players.A.powers.splice(idx,1);
+    beep(380,0.12,0.08);
+  }
+
+  // compute BFS every few ticks
+  if(botTickCounter % 3 === 0 || !players.A.nextDir){
+    const next = bfsNextStep(players.A.x, players.A.y, heart.x, heart.y);
+    players.A.nextDir = next; // {x:..., y:...}
+  }
+  // occasionally try to use tele if blocked
+  if(players.A.powers.includes('tele') && players.A.teleLeft > 0 && Math.random() < 0.02 && players.A.nextDir){
+    // attempt to teleport two steps forward when there's a wall ahead
+    const dx = players.A.nextDir.x, dy = players.A.nextDir.y;
+    const nx = players.A.x + dx, ny = players.A.y + dy;
+    if(maze[ny] && maze[ny][nx] === 1){
+      const tx = players.A.x + dx*2, ty = players.A.y + dy*2;
+      if(tx>0 && ty>0 && tx<GRID-1 && ty<GRID-1 && maze[ty][tx]===0){
+        players.A.x = tx; players.A.y = ty; players.A.teleLeft--; beep(1000,0.08,0.08);
+      }
+    }
+  }
+}
+
+/* BFS to find next direction from (sx,sy) to (tx,ty) */
+function bfsNextStep(sx,sy,tx,ty){
+  const q = [];
+  const seen = Array(GRID).fill(0).map(()=>Array(GRID).fill(false));
+  const parent = Array(GRID).fill(0).map(()=>Array(GRID).fill(null));
+  q.push([sx,sy]);
+  seen[sy][sx] = true;
+  const dirs = [[0,-1],[1,0],[0,1],[-1,0]];
+  while(q.length){
+    const [x,y] = q.shift();
+    if(x===tx && y===ty) break;
+    for(const [dx,dy] of dirs){
+      const nx = x+dx, ny = y+dy;
+      if(nx>=0 && ny>=0 && nx<GRID && ny<GRID && !seen[ny][nx] && maze[ny][nx]===0){
+        seen[ny][nx] = true;
+        parent[ny][nx] = [x,y];
+        q.push([nx,ny]);
+      }
+    }
+  }
+  if(!seen[ty][tx]) return {x:0,y:0}; // no path
+  // walk back from target to source to find first step
+  let cx = tx, cy = ty;
+  while(parent[cy][cx] && !(parent[cy][cx][0] === sx && parent[cy][cx][1] === sy)){
+    const p = parent[cy][cx];
+    cx = p[0]; cy = p[1];
+  }
+  const dx = cx - sx, dy = cy - sy;
+  return {x:dx, y:dy};
+}
+
+/* ========== Gift handling ========== */
+function collectGift(pl){
+  gift.collected = true;
+  const options = ['speed','tele','freeze'];
+  const chosen = options[Math.floor(rng()*options.length)];
+  players[pl].powers.push(chosen);
+  if(chosen === 'speed') players[pl].speedMul = 1.6;
+  if(chosen === 'tele') players[pl].teleLeft = (players[pl].teleLeft || 0) + 2;
+  beep(1200,0.08,0.09);
+  updateUI();
+}
+
+/* ========== Set end & match flow ========== */
+function showSetResult(winner){
+  running = false;
+  paused = true;
+  updateUI();
+  saveProgress();
+  // show overlay message
+  overlay.style.display = 'flex';
+  titleCard.querySelector('h2').textContent = (winner === 'D') ? 'Doğukuş seti kazandı!' : 'Aleyna seti kazandı!';
+  titleCard.querySelector('p').textContent = (winner === 'D') ? 'Tebrikler! Kalbe sen ulaştın.' : 'Aleyna kalbe ulaştı.';
+  countdown.textContent = '';
+  // after 3s, either next set or match end
+  setTimeout(()=>{
+    overlay.style.display = 'none';
+    if(setWins.D >= 2 || setWins.A >= 2 || setIndex >= SETS_TOTAL){
+      // match end
+      showMatchEnd();
+    } else {
+      // next set
+      setIndex++;
+      setIdxEl.textContent = setIndex;
+      resetSet(Math.floor(Math.random()*99999999));
+      paused = false;
+      running = true;
+    }
+  }, 2500);
+}
+
+function showMatchEnd(){
+  overlay.style.display = 'flex';
+  titleCard.querySelector('h2').textContent = (setWins.D > setWins.A) ? 'Maçı sen kazandın!' : 'Maçı Aleyna kazandı!';
+  titleCard.querySelector('p').textContent = (setWins.D > setWins.A) ? 'Doğukuş galip geldi ❤️' : 'Aleyna galip geldi 💖';
+  countdown.textContent = '';
+  // clear saved progress for fresh restart
+  try{ localStorage.removeItem(STORAGE_KEY); }catch(e){}
+}
+
+/* ========== Input handling ========== */
+function setDirForPlayer(dx,dy){
+  players.D.dir.x = dx; players.D.dir.y = dy;
+}
+document.addEventListener('keydown', (e)=>{
+  const map = {
+    87: [0,-1], 83: [0,1], 65: [-1,0], 68: [1,0], // WASD
+    38: [0,-1], 40: [0,1], 37: [-1,0], 39: [1,0]  // arrows
+  };
+  if(map[e.keyCode]){
+    const [dx,dy] = map[e.keyCode];
+    setDirForPlayer(dx,dy);
+  }
+});
+
+/* D-pad touch */
+dpadBtns.forEach(b=>{
+  b.addEventListener('touchstart', (ev)=>{
+    ev.preventDefault();
+    dpadBtns.forEach(bt=>bt.classList.remove('active'));
+    b.classList.add('active');
+    const dir = b.dataset.dir;
+    const mapping = {up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
+    if(mapping[dir]) setDirForPlayer(mapping[dir][0], mapping[dir][1]);
+  });
+  b.addEventListener('touchend', (ev)=>{
+    ev.preventDefault();
+    b.classList.remove('active');
+    // stop movement on release
+    setDirForPlayer(0,0);
+  });
+  b.addEventListener('mousedown', ()=>{
+    const dir = b.dataset.dir;
+    const mapping = {up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
+    if(mapping[dir]) setDirForPlayer(mapping[dir][0], mapping[dir][1]);
+  });
+  b.addEventListener('mouseup', ()=> setDirForPlayer(0,0));
+});
+
+/* swipe on canvas */
+let touchStart = null;
+canvas.addEventListener('touchstart', (e)=>{
+  if(e.touches.length>1) return;
+  const t = e.touches[0];
+  touchStart = {x:t.clientX, y:t.clientY};
+});
+canvas.addEventListener('touchend', (e)=>{
+  if(!touchStart) return;
+  const t = e.changedTouches[0];
+  const dx = t.clientX - touchStart.x, dy = t.clientY - touchStart.y;
+  touchStart = null;
+  if(Math.abs(dx) < 20 && Math.abs(dy) < 20) return;
+  if(Math.abs(dx) > Math.abs(dy)){
+    setDirForPlayer(dx>0?1:-1,0);
+  } else {
+    setDirForPlayer(0, dy>0?1:-1);
+  }
+  // minor move, then stop after 300ms for touch swipe
+  setTimeout(()=> setDirForPlayer(0,0), 300);
+});
+
+/* use power button (player) */
+useBtn.addEventListener('click', ()=>{
+  // use first available power
+  const pw = players.D.powers[0];
+  if(!pw){ alert('Güç yok. Hediye kutusu bulmalısın.'); return; }
+  if(pw === 'freeze'){
+    players.A.frozen = true;
+    setTimeout(()=> players.A.frozen = false, 5000);
+    const idx = players.D.powers.indexOf('freeze'); if(idx>=0) players.D.powers.splice(idx,1);
+    beep(380,0.12,0.08);
+  } else if(pw === 'tele'){
+    // teleport in the current direction twice if possible
+    const dx = players.D.dir.x || 0, dy = players.D.dir.y || 0;
+    if(dx===0 && dy===0){ alert('Önce bir yön seç (düğmeye bas veya kaydır).'); return; }
+    if(players.D.teleLeft>0){
+      const tx = players.D.x + dx*2, ty = players.D.y + dy*2;
+      if(tx>0 && ty>0 && tx<GRID-1 && ty<GRID-1 && maze[ty][tx]===0){
+        players.D.x = tx; players.D.y = ty; players.D.teleLeft--;
+        beep(1000,0.08,0.08);
+      } else { alert('Işınlanma yolu kapalı.'); }
+    } else { alert('Işın hakkın yok.'); }
+  } else if(pw === 'speed'){
+    // speed is passive; we can give a temporary boost too
+    players.D.speedMul = 1.8;
+    setTimeout(()=> players.D.speedMul = players.D.powers.includes('speed') ? 1.6 : 1, 7000);
+    // speed power remains in inventory (passive), we don't remove it
+    beep(1200,0.08,0.08);
+  }
+  updateUI();
+});
+
+/* pause / restart */
+pauseBtn.addEventListener('click', ()=>{
+  paused = !paused;
+  pauseBtn.textContent = paused ? 'Devam' : 'Duraklat';
+});
+restartBtn.addEventListener('click', ()=>{
+  if(confirm('Maçı baştan başlatmak istiyor musun?')) {
+    setIndex = 1; setWins = {D:0,A:0}; players.D.powers = []; players.A.powers = [];
+    saveProgress(); updateUI();
+    resetSet(Math.floor(Math.random()*99999999));
+    paused = false; running = true;
+  }
+});
+
+/* ========== UI updates ========== */
+function updateUI(){
+  setIdxEl.textContent = setIndex;
+  winsD.textContent = setWins.D;
+  winsA.textContent = setWins.A;
+  // powers
+  powersD.innerHTML = ''; powersA.innerHTML = '';
+  ['D','A'].forEach(k=>{
+    const node = (k==='D')?powersD:powersA;
+    const arr = players[k].powers;
+    if(arr.length === 0){
+      const el = document.createElement('div'); el.textContent = '—'; el.className='power'; node.appendChild(el);
+    } else {
+      arr.forEach(p=>{
+        const n = document.createElement('div'); n.className='power'; n.textContent = (p==='speed'? '⚡ Hız' : (p==='tele'? '✨ Işın' : '❄️ Dondurma'));
+        node.appendChild(n);
+      });
+    }
+  });
+}
+
+/* ========== Sounds ========== */
+let audioEnabled = true;
+function beep(freq=440, dur=0.08, vol=0.06){
+  if(!audioEnabled) return;
+  try{
+    const ac = new (window.AudioContext || window.webkitAudioContext)();
+    const o = ac.createOscillator();
+    const g = ac.createGain();
+    o.connect(g); g.connect(ac.destination);
+    o.type = 'sine'; o.frequency.value = freq; g.gain.value = vol;
+    o.start();
+    setTimeout(()=>{ o.stop(); ac.close(); }, dur*1000);
+  }catch(e){}
+}
+
+/* ========== Start / Flow ========== */
+function startMatch(){
+  // show title overlay 5s
+  overlay.style.display = 'flex';
+  titleCard.querySelector('h2').textContent = 'Adi sevgi kazanır';
+  titleCard.querySelector('p').textContent = 'Aleyna Doğukan\'ı çok seviyor 💖';
+  let t = 5; countdown.textContent = 'Başlıyor: ' + t;
+  const iv = setInterval(()=>{
+    t--; if(t>0) countdown.textContent = 'Başlıyor: ' + t;
+    if(t<=0){ clearInterval(iv); overlay.style.display='none'; startSet(); }
+  },1000);
+}
+okBtn.addEventListener('click', ()=>{
+  overlay.style.display = 'none';
+  startSet();
+});
+
+function startSet(){
+  resetSet(Math.floor(Math.random()*99999999));
+  running = true; paused = false;
+  if(tickInterval) clearInterval(tickInterval);
+  tickInterval = setInterval(step, stepMs);
+  // timer for set (optional) — here unlimited, but show dash
+  timerEl.textContent = '—';
+  updateUI();
+}
+
+/* ========== On set result, keep powers and advance ========== */
+/* showSetResult handles progression */
+
+/* ========== Initial boot ========== */
+(function init(){
+  // preload or initialize
+  // load saved progress earlier
+  // assign passive speed multiplier if have speed power
+  if(players.D.powers.includes('speed')) players.D.speedMul = 1.6;
+  if(players.A.powers.includes('speed')) players.A.speedMul = 1.6;
+  updateUI();
+  // show initial title overlay for 5s
+  overlay.style.display = 'flex';
+  titleCard.querySelector('h2').textContent = 'Adi sevgi kazanır';
+  titleCard.querySelector('p').textContent = 'Aleyna Doğukan\'ı çok seviyor 💖';
+  let t = 5; countdown.textContent = 'Başlıyor: ' + t;
+  const iv = setInterval(()=>{
+    t--; if(t>0) countdown.textContent = 'Başlıyor: ' + t;
+    if(t<=0){ clearInterval(iv); overlay.style.display='none'; startSet(); }
+  },1000);
+})();
+
+/* ========== Helpers: show immediate UI functions ========== */
+function showMessage(title, sub, ms=2000){
+  overlay.style.display = 'flex';
+  titleCard.querySelector('h2').textContent = title;
+  titleCard.querySelector('p').textContent = sub;
+  countdown.textContent = '';
+  setTimeout(()=> overlay.style.display = 'none', ms);
+}
+
+/* ========== Save progress before unload ========== */
+window.addEventListener('beforeunload', ()=> saveProgress());
+
+/* initial draw to avoid blank */
+resetSet(seed);
+draw();
+updateUI();
+
+</script>
+</body>
+</html>
